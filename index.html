@@ -27,7 +27,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 #code{width:200px;max-width:100%;border:0;border-bottom:1.5px solid #68122266;background:transparent;text-align:center;font:700 22px var(--ui);color:var(--ink);letter-spacing:.3em;padding:8px;direction:ltr;-webkit-text-security:disc;border-radius:0}
 #code::placeholder{color:#68122288;letter-spacing:0;font-weight:400;font-size:17px}
 #go{color:var(--ink);font:700 18px var(--display);padding:6px 26px}
-#err{min-height:1.4em;margin:0;color:var(--ink);font-size:15px}
+#err{min-height:1.4em;margin:0;color:var(--ink);font-size:15px;text-align:center}
+#wait{position:absolute;top:calc(28px + env(safe-area-inset-top,0px));left:0;right:0;padding-inline:16px;text-align:center;color:var(--ink)}
+#wait p{margin:0 0 8px;font:700 24px var(--display)}
+#wait div{display:flex;justify-content:center;gap:8px}
+#wait span{min-width:60px;padding:6px 4px;border:1px solid #68122240;border-radius:12px;background:#f8f1e5cc;font-size:12px}
+#wait b{display:block;font:700 22px var(--ui);font-variant-numeric:tabular-nums}
 .shake{animation:shake .45s}
 @keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 
@@ -90,6 +95,10 @@ h2{font:700 34px/1.5 var(--display);margin:0 0 4px;color:var(--paper-hi);text-wr
 <div dir="ltr" lang="en">
   <div id="lock">
     <div class="shade"></div><div class="tri"></div><div class="low"></div>
+    <div id="wait">
+      <p>Opens on 23 January</p>
+      <div><span><b id="wd">0</b>days</span><span><b id="wh">0</b>hours</span><span><b id="wm">0</b>min</span><span><b id="ws">0</b>sec</span></div>
+    </div>
     <form id="lockbox" autocomplete="off">
       <span data-seal="lock"></span>
       <input id="code" type="tel" inputmode="numeric" maxlength="14" placeholder="Enter passcode" aria-label="Passcode">
@@ -151,7 +160,9 @@ h2{font:700 34px/1.5 var(--display);margin:0 0 4px;color:var(--paper-hi);text-wr
 <script>
 /* ====== edit the details here ====== */
 const CONFIG = {
-  codes: ["23012008", "2312008"],
+  codes: ["23012008", "2312008"],          // work only from unlockAt
+  anytime: ["20082007"],                   // works at any time
+  unlockAt: "2027-01-23T00:00:00+02:00",   // midnight, Cairo
   occasion: "Happy Birthday",
   name: "Malak",
   letterTitle: "Here's to another year together",
@@ -228,13 +239,15 @@ const digits = v => v.replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/
 let timer;
 $("lockbox").addEventListener("submit", e => {
   e.preventDefault();
-  if (!CONFIG.codes.includes(digits($("code").value))) {
-    $("err").textContent = "Wrong passcode, try again";
+  const code = digits($("code").value), timed = CONFIG.codes.includes(code);
+  if (!CONFIG.anytime.includes(code) && !(timed && Date.now() >= unlockAt)) {
+    $("err").textContent = timed ? "Not yet! Come back on 23 January" : "Wrong passcode, try again";
     const b = $("lockbox"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
     $("code").value = "";
     return;
   }
   $("code").blur();
+  au.play().catch(() => {});
   $("opening").hidden = false;
   $("lock").style.opacity = 0;
   setTimeout(() => { $("lock").hidden = true; $("env").classList.add("open"); }, 600);
@@ -250,6 +263,18 @@ function showMain() {
   setTimeout(() => $("opening").hidden = true, 700);
 }
 $("read").addEventListener("click", showMain);
+
+/* countdown on the lock screen */
+const unlockAt = Date.parse(CONFIG.unlockAt);
+function waitTick() {
+  const t = Math.max(0, Math.ceil((unlockAt - Date.now()) / 1000));
+  $("wait").hidden = t === 0;
+  $("wd").textContent = Math.floor(t / 86400);
+  $("wh").textContent = Math.floor(t / 3600) % 24;
+  $("wm").textContent = Math.floor(t / 60) % 60;
+  $("ws").textContent = t % 60;
+}
+waitTick(); setInterval(waitTick, 1000);
 
 /* counter */
 const [Y, M, D] = CONFIG.since.split("-").map(Number), start = new Date(Y, M - 1, D);
